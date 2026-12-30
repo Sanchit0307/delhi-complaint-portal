@@ -1,7 +1,163 @@
 import { GoogleGenAI } from '@google/genai';
+import { Ratelimit } from '@upstash/ratelimit';
+import { Redis } from '@upstash/redis';
+import { isIP } from 'node:net';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { DEPARTMENTS } from '@/lib/constants';
+
+export const runtime = 'nodejs';
+
+const RATE_LIMIT_MAX_REQUESTS = 10;
+const RATE_LIMIT_WINDOW = '60 s';
+const RATE_LIMIT_PREFIX = 'delhi-portal:generate-letter';
+const MAX_BODY_BYTES = 32 * 1024; // 32 KB (comfortably holds 3000 Hindi UTF-8 chars + JSON framing)
+
+let cachedRatelimit: Ratelimit | null = null;
+
+function getRatelimit(): Ratelimit | null {
+  const url = process.env.UPSTASH_REDIS_REST_URL?.trim();
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+
+  if (!url || !token) {
+    return null;
+  }
+
+  if (!cachedRatelimit) {
+    const redis = new Redis({ url, token });
+    cachedRatelimit = new Ratelimit({
+      redis,
+      limiter: Ratelimit.slidingWindow(RATE_LIMIT_MAX_REQUESTS, RATE_LIMIT_WINDOW),
+      prefix: RATE_LIMIT_PREFIX,
+      analytics: false,
+    });
+  }
+
+  return cachedRatelimit;
+}
+
+/**
+ * Safely extracts the client IP address using Vercel's edge-managed headers.
+ * - Prefers `x-vercel-forwarded-for` (set/overwritten by Vercel edge).
+ * - Falls back to `x-real-ip` (also managed by Vercel edge).
+ * - Uses `x-forwarded-for` ONLY when running on Vercel (`VERCEL === '1'`).
+ * - Ignores arbitrary client-supplied headers (`x-client-ip`, `cf-connecting-ip`, etc.).
+ * - Validates format with `node:net`'s `isIP()` to reject malformed/injected key values.
+ * - Falls back to a shared `'unknown'` bucket rather than bypassing rate limits.
+ */
+function getClientIp(req: Request): string {
+  const candidates = [
+    req.headers.get('x-vercel-forwarded-for')?.split(',')[0],
+    req.headers.get('x-real-ip'),
+    process.env.VERCEL === '1'
+      ? req.headers.get('x-forwarded-for')?.split(',')[0]
+      : undefined,
+  ];
+
+  for (const raw of candidates) {
+    const candidate = raw?.trim();
+    if (candidate && isIP(candidate) !== 0) {
+      return candidate;
+    }
+  }
+
+  return 'unknown';
+}
+
+function buildRateLimitHeaders(
+  limit: number,
+  remaining: number,
+  reset: number,
+  includeRetryAfter = false
+): HeadersInit {
+  const headers: Record<string, string> = {
+    'X-RateLimit-Limit': String(limit),
+    'X-RateLimit-Remaining': String(Math.max(0, remaining)),
+    'X-RateLimit-Reset': String(reset),
+  };
+
+  if (includeRetryAfter) {
+    const retryAfterSeconds = Math.max(1, Math.ceil((reset - Date.now()) / 1000));
+    headers['Retry-After'] = String(retryAfterSeconds);
+  }
+
+  return headers;
+}
+
+async function readJsonBodyWithLimit(
+  req: Request,
+  maxBytes: number
+): Promise<
+  | { ok: true; data: unknown }
+  | { ok: false; status: 400 | 413; error: string }
+> {
+  const contentLengthHeader = req.headers.get('content-length');
+  if (contentLengthHeader) {
+    const contentLength = Number(contentLengthHeader);
+    if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+      return {
+        ok: false,
+        status: 413,
+        error: 'Request body is too large.',
+      };
+    }
+  }
+
+  if (!req.body) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Invalid JSON body.',
+    };
+  }
+
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel();
+        return {
+          ok: false,
+          status: 413,
+          error: 'Request body is too large.',
+        };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Failed to read request body.',
+    };
+  }
+
+  const merged = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  const text = new TextDecoder('utf-8').decode(merged);
+  try {
+    return { ok: true, data: JSON.parse(text) };
+  } catch {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Invalid JSON body.',
+    };
+  }
+}
 
 const DEPARTMENT_SHORT_NAMES = DEPARTMENTS.map((dept) => dept.shortName) as [
   string,
@@ -197,20 +353,60 @@ const CANDIDATE_MODELS = [
 ];
 
 export async function POST(req: Request) {
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
+  const ratelimit = getRatelimit();
+  if (!ratelimit) {
+    console.error(
+      'Rate limiter is not configured: missing UPSTASH_REDIS_REST_URL or UPSTASH_REDIS_REST_TOKEN.'
+    );
     return NextResponse.json(
-      { error: 'Invalid JSON body.' },
-      { status: 400 }
+      { error: 'Service temporarily unavailable. Please try again later.' },
+      { status: 503 }
     );
   }
+
+  const clientIp = getClientIp(req);
+  let rateLimitHeaders: HeadersInit;
+
+  try {
+    const rateLimitResult = await ratelimit.limit(clientIp);
+    const { success, limit, remaining, reset, pending } = rateLimitResult;
+
+    // Best-effort flush for any background Upstash promises
+    if (pending) {
+      pending.catch(() => undefined);
+    }
+
+    if (!success) {
+      rateLimitHeaders = buildRateLimitHeaders(limit, remaining, reset, true);
+      return NextResponse.json(
+        { error: 'Too many requests. Please wait before trying again.' },
+        { status: 429, headers: rateLimitHeaders }
+      );
+    }
+
+    rateLimitHeaders = buildRateLimitHeaders(limit, remaining, reset);
+  } catch (err) {
+    console.error('Rate limiting check failed:', err instanceof Error ? err.message : 'Unknown error');
+    return NextResponse.json(
+      { error: 'Service temporarily unavailable. Please try again later.' },
+      { status: 503 }
+    );
+  }
+
+  const bodyResult = await readJsonBodyWithLimit(req, MAX_BODY_BYTES);
+  if (!bodyResult.ok) {
+    return NextResponse.json(
+      { error: bodyResult.error },
+      { status: bodyResult.status, headers: rateLimitHeaders }
+    );
+  }
+
+  const body = bodyResult.data;
 
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return NextResponse.json(
       { error: 'Request body must be a JSON object.' },
-      { status: 400 }
+      { status: 400, headers: rateLimitHeaders }
     );
   }
 
@@ -226,7 +422,7 @@ export async function POST(req: Request) {
         error: details[0]?.message || 'Invalid request payload.',
         details,
       },
-      { status: 400 }
+      { status: 400, headers: rateLimitHeaders }
     );
   }
 
@@ -268,7 +464,10 @@ export async function POST(req: Request) {
 
             const letterText = response.text || '';
             if (letterText.trim()) {
-              return NextResponse.json({ letter: letterText, modelUsed: modelName });
+              return NextResponse.json(
+                { letter: letterText, modelUsed: modelName },
+                { headers: rateLimitHeaders }
+              );
             }
           } catch (err: any) {
             console.warn(`Gemini API call failed for model '${modelName}':`, err?.message || err);
@@ -293,12 +492,15 @@ export async function POST(req: Request) {
       lang,
     });
 
-    return NextResponse.json({ letter: fallbackLetter, isFallback: true });
+    return NextResponse.json(
+      { letter: fallbackLetter, isFallback: true },
+      { headers: rateLimitHeaders }
+    );
   } catch (err) {
     console.error('Unexpected error in /api/generate-letter:', err);
     return NextResponse.json(
       { error: 'An unexpected server error occurred.' },
-      { status: 500 }
+      { status: 500, headers: rateLimitHeaders }
     );
   }
 }
