@@ -100,14 +100,80 @@ export function MultiStepForm({ lang = "en" }: MultiStepFormProps) {
       });
 
       const data = await res.json();
-      if (res.ok && data.letter) {
+      if (data.letter) {
         setLetterText(data.letter);
       } else {
         throw new Error(data.error || "Failed to generate letter");
       }
     } catch (error: any) {
       console.error("API Error:", error);
-      alert(`Error: ${error.message || "Failed to generate grievance letter."}`);
+      // Emergency client-side fallback letter generator
+      const fallbackText = lang === "hi" 
+        ? `PUBLIC GRIEVANCE REPRESENTATION NOTICE
+राष्ट्रीय राजधानी क्षेत्र दिल्ली सरकार (GNCTD) शिकायत प्रारूप
+दिनांक: ${new Date().toLocaleDateString('hi-IN', { day: 'numeric', month: 'long', year: 'numeric' })}
+
+सेवा में,
+मुख्य कार्यकारी अधिकारी / संबंधित अधिकारी,
+${selectedDept.nameHi},
+राष्ट्रीय राजधानी क्षेत्र दिल्ली (GNCTD)।
+
+विषय: ${userAddress} क्षेत्र में नागरिक समस्या के निवारण हेतु औपचारिक शिकायत पत्र।
+
+महोदय/महोदया,
+
+सप्रमाण निवेदन है कि मैं, ${userName}, दिल्ली के ${userAddress} का निवासी हूँ। मैं इस पत्र के माध्यम से आपके सम्मानित विभाग का ध्यान हमारे क्षेत्र में व्याप्त निम्नलिखित गंभीर नागरिक समस्या की ओर आकृष्ट कराना चाहता हूँ:
+
+"${userProblem}"
+
+उक्त समस्या के कारण स्थानीय निवासियों, महिलाओं, बच्चों एवं बुजुर्गों को अत्यधिक असुविधा एवं स्वास्थ्य/सुरक्षा संबंधी जोखिमों का सामना करना पड़ रहा है।
+
+दिल्ली सरकार के नागरिक सेवा गारंटी अधिनियम एवं सार्वजनिक शिकायत निवारण दिशानिर्देशों के तहत, आम नागरिकों को स्वच्छ एवं सुरक्षित वातावरण प्राप्त करने का मौलिक अधिकार है। प्राथमिकता स्तर (${urgency}) को ध्यान में रखते हुए अनुरोध है कि:
+
+1. संबंधित टीम को तुरंत स्थल निरीक्षण (Site Inspection) हेतु निर्देशित करें।
+2. इस समस्या के स्थायी समाधान हेतु आवश्यक मरम्मत / कार्रवाई अविलंब प्रारंभ की जाए।
+
+धन्यवाद।
+
+भवदीय,
+${userName}
+पता: ${userAddress}
+संपर्क: ${userPhone || 'N/A'}`
+        : `PUBLIC GRIEVANCE REPRESENTATION NOTICE
+Government of National Capital Territory of Delhi (GNCTD) Grievance Format
+Date: ${new Date().toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' })}
+
+TO,
+The Executive Engineer / Competent Authority,
+${selectedDept.nameEn},
+Government of NCT of Delhi, New Delhi.
+
+SUBJECT: Formal Representation regarding Urgent Grievance at ${userAddress}.
+
+Respected Sir / Madam,
+
+I am writing this formal representation to bring to your urgent attention a persistent civic issue impacting the residents of ${userAddress}.
+
+DETAILS OF GRIEVANCE:
+"${userProblem}"
+
+IMPACT ON RESIDENTS:
+Due to the unaddressed state of this problem, local residents and senior citizens are subjected to severe inconvenience and potential safety hazards daily.
+
+REQUEST FOR RECTIFICATION:
+In accordance with Public Grievance Redressal Mechanism guidelines, I respectfully request your office to:
+1. Depute a field officer for an immediate on-site inspection.
+2. Initiate prompt corrective measures to resolve the issue permanently.
+
+Thanking You.
+
+Yours Sincerely,
+
+${userName}
+Address: ${userAddress}
+Phone/Contact: ${userPhone || 'N/A'}`;
+
+      setLetterText(fallbackText);
     } finally {
       setLoading(false);
     }

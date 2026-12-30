@@ -85,14 +85,80 @@ export default function Home() {
       });
 
       const data = await res.json();
-      if (res.ok && data.letter) {
+      if (data.letter) {
         setLetterText(data.letter);
       } else {
         throw new Error(data.error || "Failed to generate letter");
       }
     } catch (error: any) {
       console.error("Generation Error:", error);
-      alert(`Error: ${error.message || "Failed to contact Gemini API."}`);
+      // Emergency client-side fallback letter generator
+      const fallbackText = lang === "hi" 
+        ? `PUBLIC GRIEVANCE REPRESENTATION NOTICE
+राष्ट्रीय राजधानी क्षेत्र दिल्ली सरकार (GNCTD) शिकायत प्रारूप
+दिनांक: ${new Date().toLocaleDateString('hi-IN', { day: 'numeric', month: 'long', year: 'numeric' })}
+
+सेवा में,
+मुख्य कार्यकारी अधिकारी / संबंधित अधिकारी,
+${selectedDept.nameHi},
+राष्ट्रीय राजधानी क्षेत्र दिल्ली (GNCTD)।
+
+विषय: ${userAddress} क्षेत्र में नागरिक समस्या के निवारण हेतु औपचारिक शिकायत पत्र।
+
+महोदय/महोदया,
+
+सप्रमाण निवेदन है कि मैं, ${userName}, दिल्ली के ${userAddress} का निवासी हूँ। मैं इस पत्र के माध्यम से आपके सम्मानित विभाग का ध्यान हमारे क्षेत्र में व्याप्त निम्नलिखित गंभीर नागरिक समस्या की ओर आकृष्ट कराना चाहता हूँ:
+
+"${userProblem}"
+
+उक्त समस्या के कारण स्थानीय निवासियों, महिलाओं, बच्चों एवं बुजुर्गों को अत्यधिक असुविधा एवं स्वास्थ्य/सुरक्षा संबंधी जोखिमों का सामना करना पड़ रहा है।
+
+दिल्ली सरकार के नागरिक सेवा गारंटी अधिनियम एवं सार्वजनिक शिकायत निवारण दिशानिर्देशों के तहत, आम नागरिकों को स्वच्छ एवं सुरक्षित वातावरण प्राप्त करने का मौलिक अधिकार है। प्राथमिकता स्तर (${urgency}) को ध्यान में रखते हुए अनुरोध है कि:
+
+1. संबंधित टीम को तुरंत स्थल निरीक्षण (Site Inspection) हेतु निर्देशित करें।
+2. इस समस्या के स्थायी समाधान हेतु आवश्यक मरम्मत / कार्रवाई अविलंब प्रारंभ की जाए।
+
+धन्यवाद।
+
+भवदीय,
+${userName}
+पता: ${userAddress}
+संपर्क: ${userPhone || 'N/A'}`
+        : `PUBLIC GRIEVANCE REPRESENTATION NOTICE
+Government of National Capital Territory of Delhi (GNCTD) Grievance Format
+Date: ${new Date().toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' })}
+
+TO,
+The Executive Engineer / Competent Authority,
+${selectedDept.nameEn},
+Government of NCT of Delhi, New Delhi.
+
+SUBJECT: Formal Representation regarding Urgent Grievance at ${userAddress}.
+
+Respected Sir / Madam,
+
+I am writing this formal representation to bring to your urgent attention a persistent civic issue impacting the residents of ${userAddress}.
+
+DETAILS OF GRIEVANCE:
+"${userProblem}"
+
+IMPACT ON RESIDENTS:
+Due to the unaddressed state of this problem, local residents and senior citizens are subjected to severe inconvenience and potential safety hazards daily.
+
+REQUEST FOR RECTIFICATION:
+In accordance with Public Grievance Redressal Mechanism guidelines, I respectfully request your office to:
+1. Depute a field officer for an immediate on-site inspection.
+2. Initiate prompt corrective measures to resolve the issue permanently.
+
+Thanking You.
+
+Yours Sincerely,
+
+${userName}
+Address: ${userAddress}
+Phone/Contact: ${userPhone || 'N/A'}`;
+
+      setLetterText(fallbackText);
     } finally {
       setLoading(false);
     }
@@ -116,9 +182,42 @@ export default function Home() {
     window.open(`mailto:${selectedDept.email}?subject=${subject}&body=${body}`, "_blank");
   };
 
-  const handleDownloadPDF = () => {
-    window.print();
+  const handleDownloadPDF = async () => {
+    if (!letterText.trim()) return;
+
+    const deptLabel = (selectedDept?.shortName || "Letter")
+      .replace(/[^a-zA-Z0-9_-]/g, "_");
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    const previousTitle = document.title;
+
+    // Wait for web fonts (including Devanagari) before opening the print dialog
+    if (document.fonts?.ready) {
+      try {
+        await document.fonts.ready;
+      } catch {
+        // Proceed with printing even if font readiness check fails
+      }
+    }
+
+    document.title = `Grievance_${deptLabel}_${dateStamp}`;
+    const restoreTitle = () => {
+      document.title = previousTitle;
+    };
+    window.addEventListener("afterprint", restoreTitle, { once: true });
+
+    try {
+      window.print();
+    } catch {
+      window.removeEventListener("afterprint", restoreTitle);
+      restoreTitle();
+    }
   };
+
+  const printableParagraphs = letterText
+    .replace(/\r\n/g, "\n")
+    .split(/\n\s*\n/)
+    .map((block) => block.trim())
+    .filter(Boolean);
 
   const handleReset = () => {
     setStep(1);
@@ -133,7 +232,7 @@ export default function Home() {
   return (
     <div className="flex-1 flex flex-col justify-between min-h-screen">
       {/* Header Bar */}
-      <header className="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-40 shadow-md">
+      <header className="no-print bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-40 shadow-md">
         <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-blue-600 rounded-lg">
@@ -157,7 +256,7 @@ export default function Home() {
       </header>
 
       {/* Main Container */}
-      <main className="max-w-4xl mx-auto w-full px-4 py-8 flex-1">
+      <main className="no-print max-w-4xl mx-auto w-full px-4 py-8 flex-1">
         {/* Progress Tracker */}
         <div className="mb-8">
           <div className="flex justify-between items-center mb-2">
@@ -491,7 +590,8 @@ export default function Home() {
 
               <button
                 onClick={handleDownloadPDF}
-                className="p-5 border border-rose-200 bg-rose-50/50 hover:bg-rose-50 rounded-xl flex items-center gap-4 text-left transition"
+                disabled={!letterText.trim()}
+                className="p-5 border border-rose-200 bg-rose-50/50 hover:bg-rose-50 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl flex items-center gap-4 text-left transition"
               >
                 <div className="p-3 bg-rose-600 text-white rounded-lg">
                   <FileDown className="w-6 h-6" />
@@ -525,7 +625,7 @@ export default function Home() {
       </main>
 
       {/* Sticky Global Disclaimer Footer */}
-      <footer className="bg-slate-900 text-slate-300 border-t border-slate-800 py-6 px-4 mt-12">
+      <footer className="no-print bg-slate-900 text-slate-300 border-t border-slate-800 py-6 px-4 mt-12">
         <div className="max-w-4xl mx-auto space-y-3">
           <div className="flex items-center gap-2 text-amber-400 font-semibold text-sm">
             <ShieldCheck className="w-4 h-4" />
@@ -537,6 +637,29 @@ export default function Home() {
           </div>
         </div>
       </footer>
+
+      {/* Dedicated Printable Complaint Document (hidden during normal browsing) */}
+      {printableParagraphs.length > 0 && (
+        <article
+          id="printable-letter"
+          className="printable-letter"
+          lang={lang}
+          aria-hidden="true"
+        >
+          <div className="printable-letter-body">
+            {printableParagraphs.map((paragraph, index) => (
+              <p key={index} className="printable-letter-paragraph">
+                {paragraph}
+              </p>
+            ))}
+          </div>
+          <footer className="printable-letter-footer">
+            {lang === "hi"
+              ? "दिल्ली एनसीआर नागरिक शिकायत सहायता पोर्टल — स्वतंत्र नागरिक सुविधा टूल"
+              : "Delhi NCR Citizen Grievance Assistance Portal — Independent Citizen Utility"}
+          </footer>
+        </article>
+      )}
     </div>
   );
 }

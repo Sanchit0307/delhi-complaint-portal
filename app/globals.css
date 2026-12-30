@@ -10,4 +10,79 @@
 body {
   color: var(--foreground);
   background: var(--background);
+  font-family: var(--font-inter), var(--font-devanagari), sans-serif;
+}
+
+/* Dedicated printable complaint letter (hidden during normal browsing) */
+.printable-letter {
+  display: none;
+}
+
+@page {
+  size: A4;
+  margin: 18mm 18mm 20mm 18mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    display: block !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .printable-letter {
+    display: block !important;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background: #ffffff;
+    color: #0f172a;
+    font-family: Georgia, "Times New Roman", var(--font-devanagari), "Noto Sans Devanagari", serif;
+    font-size: 11pt;
+    line-height: 1.6;
+    overflow-wrap: break-word;
+    word-wrap: break-word;
+  }
+
+  .printable-letter[lang="hi"] {
+    font-family: var(--font-devanagari), "Noto Sans Devanagari", var(--font-inter), sans-serif;
+    line-height: 1.75;
+  }
+
+  .printable-letter-body {
+    margin: 0;
+  }
+
+  .printable-letter-paragraph {
+    margin: 0 0 10pt 0;
+    white-space: pre-wrap;
+    orphans: 3;
+    widows: 3;
+  }
+
+  .printable-letter-paragraph:last-child {
+    margin-bottom: 0;
+  }
+
+  .printable-letter-footer {
+    margin-top: 22pt;
+    padding-top: 8pt;
+    border-top: 0.75pt solid #cbd5e1;
+    font-family: var(--font-inter), var(--font-devanagari), sans-serif;
+    font-size: 8.5pt;
+    line-height: 1.4;
+    color: #475569;
+    text-align: center;
+    break-inside: avoid;
+  }
 }
