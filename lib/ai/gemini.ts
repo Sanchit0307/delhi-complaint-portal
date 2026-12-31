@@ -1,3 +1,4 @@
+import 'server-only';
 import { ApiError, GoogleGenAI } from '@google/genai';
 import { toTitleCase } from './fallback-letter';
 import type { ComplaintInput } from '../validation/complaint-schema';
