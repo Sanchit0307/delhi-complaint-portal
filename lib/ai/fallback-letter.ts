@@ -1,0 +1,107 @@
+// Title Case Helper Function
+export function toTitleCase(str: string): string {
+  if (!str) return str;
+  return str
+    .toLowerCase()
+    .split(' ')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
+// Fallback letter generator when AI model service is unavailable or key is missing
+export function generateFallbackLetter(data: {
+  department: string;
+  name: string;
+  phone?: string;
+  address: string;
+  problem: string;
+  urgency?: string;
+  lang?: string;
+}): string {
+  const isHi = data.lang === 'hi';
+  const deptName = (data.department || 'GOVERNMENT').toUpperCase();
+  const formattedName = toTitleCase(data.name ? data.name.trim() : 'Citizen');
+  const formattedAddress = toTitleCase(data.address ? data.address.trim() : 'Delhi NCR');
+  const urgencyStr = data.urgency || 'Normal';
+  const todayStr = new Date().toLocaleDateString(isHi ? 'hi-IN' : 'en-US', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+
+  if (isHi) {
+    return `PUBLIC GRIEVANCE REPRESENTATION NOTICE
+राष्ट्रीय राजधानी क्षेत्र दिल्ली सरकार (GNCTD) शिकायत प्रारूप
+संदर्भ संख्या: DEL-2026-${deptName}-08921
+दिनांक: ${todayStr}
+
+सेवा में,
+मुख्य कार्यकारी अधिकारी / संबंधित सक्षम अधिकारी,
+${data.department} विभाग,
+राष्ट्रीय राजधानी क्षेत्र दिल्ली (GNCTD)।
+
+विषय: ${formattedAddress} क्षेत्र में नागरिक समस्या एवं जनहित शिकायत के शीघ्र समाधान हेतु औपचारिक आवेदन पत्र।
+
+महोदय / महोदया,
+
+सप्रमाण निवेदन है कि मैं, ${formattedName}, दिल्ली के ${formattedAddress} का निवासी हूँ। मैं इस पत्र के माध्यम से आपके सम्मानित विभाग का ध्यान हमारे क्षेत्र में व्याप्त निम्नलिखित गंभीर नागरिक समस्या की ओर आकृष्ट कराना चाहता हूँ:
+
+"${data.problem ? data.problem.trim() : ''}"
+
+उक्त समस्या के कारण स्थानीय निवासियों, महिलाओं, बच्चों एवं वरिष्ठ नागरिकों को अत्यधिक असुविधा एवं स्वास्थ्य व सुरक्षा संबंधी जोखिमों का सामना करना पड़ रहा है। बार-बार ध्यान आकर्षित करने के बावजूद स्थिति में अपेक्षित सुधार नहीं हो पाया है।
+
+दिल्ली सरकार के नागरिक सेवा गारंटी अधिनियम एवं सार्वजनिक शिकायत निवारण दिशानिर्देशों के तहत आम नागरिकों को स्वच्छ एवं सुरक्षित वातावरण प्राप्त करने का अधिकार प्राप्त है। प्राथमिकता स्तर (${urgencyStr}) को ध्यान में रखते हुए, आपसे विनम्र अनुरोध है कि:
+
+1. संबंधित कनिष्ठ अभियंता / निरीक्षक टीम को तुरंत स्थल निरीक्षण (Site Inspection) हेतु निर्देशित करें।
+2. इस समस्या के स्थायी समाधान हेतु आवश्यक मरम्मत / कार्रवाई अविलंब प्रारंभ की जाए।
+3. कृत कार्रवाई की सूचना शिकायतकर्ता को दी जाए।
+
+आपकी शीघ्र एवं सकारात्मक कार्रवाई हेतु हम सदैव आभारी रहेंगे।
+
+भवदीय,
+
+${formattedName}
+(दिल्ली एनसीआर के निवासी एवं नागरिक)
+पता: ${formattedAddress}
+संपर्क: ${data.phone || 'उपलब्ध नहीं'}`;
+  } else {
+    return `PUBLIC GRIEVANCE REPRESENTATION NOTICE
+Government of National Capital Territory of Delhi (GNCTD) Grievance Format
+Ref Code: DEL-2026-${deptName}-08921
+Date: ${todayStr}
+
+TO,
+The Executive Engineer / Competent Authority,
+${data.department} Department,
+Government of NCT of Delhi, New Delhi.
+
+SUBJECT: Formal Representation regarding Urgent Civic Grievance at ${formattedAddress}.
+
+Respected Sir / Madam,
+
+I am writing this formal representation to bring to your immediate attention a persistent civic issue impacting the residents of ${formattedAddress}.
+
+DETAILS OF GRIEVANCE:
+"${data.problem ? data.problem.trim() : ''}"
+
+IMPACT ON RESIDENTS:
+Due to the unaddressed state of this problem, local residents, commuters, and senior citizens are subjected to severe inconvenience and potential safety hazards on a daily basis. Despite previous verbal representations, the issue remains unresolved.
+
+REQUEST FOR RECTIFICATION:
+In accordance with the Public Grievance Redressal Mechanism and Delhi Citizen Charter guidelines, I respectfully request your office to:
+1. Depute a field officer or technical team for an immediate on-site inspection.
+2. Initiate prompt corrective measures to resolve the issue permanently within standard resolution timelines.
+3. Provide an official acknowledgement and progress status to the complainant.
+
+Considering the urgency level assigned to this matter (${urgencyStr}), we anticipate swift and conclusive action from your esteemed department.
+
+Thanking You.
+
+Yours Sincerely,
+
+${formattedName}
+(Resident & Citizen of Delhi NCR)
+Address: ${formattedAddress}
+Contact: ${data.phone || 'N/A'}`;
+  }
+}
