@@ -1,89 +1,185 @@
-# 🏛️ Delhi NCR Complaint Portal
+# Delhi NCR Complaint Portal
 
-[![Next.js](https://img.shields.io/badge/Next.js-15-black?style=flat-square&logo=next.js)](https://nextjs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue?style=flat-square&logo=typescript)](https://www.typescript.org/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4-38B2AC?style=flat-square&logo=tailwind-css)](https://tailwindcss.com/)
-[![Gemini AI](https://img.shields.io/badge/Gemini_2.5_Flash-Google_AI-4285F4?style=flat-square&logo=googlegemini)](https://ai.google.dev/)
-[![Deployment](https://img.shields.io/badge/Vercel-Deployed-000000?style=flat-square&logo=vercel)](https://delhicomplaintportal.vercel.app)
+[![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=next.js&logoColor=white)](https://nextjs.org/)
+[![React](https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4-38B2AC?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![Gemini](https://img.shields.io/badge/Google_Gemini-AI-4285F4?logo=googlegemini&logoColor=white)](https://ai.google.dev/)
+[![Deploy](https://img.shields.io/badge/Deployed_on-Vercel-000000?logo=vercel&logoColor=white)](https://vercel.com/)
 
-> A free, AI-powered civic tech platform for citizens of Delhi & NCR to generate formal, legally sound grievance letters addressed to government authorities — in seconds.
+An independent civic-tech application that helps Delhi NCR residents turn a plain-language civic complaint into a structured grievance representation. Users can review the generated letter, edit it, and share or print it through the available export options.
 
-🔗 **Live Application:** [delhicomplaintportal.vercel.app](https://delhicomplaintportal.vercel.app)
-
----
-
-## 📌 Problem Statement
-
-Citizens in Delhi NCR frequently face civic issues (water shortages, road damage, sewage overflows, streetlighting failures) but face hurdles when submitting formal grievances:
-1. **Formatting Rejections:** Many legitimate complaints are ignored or rejected simply due to improper legal formatting or missing department routing headers.
-2. **Language Barrier:** Citizens often struggle to draft formal representations in official English or legal Hindi.
-3. **Department Confusion:** Identifying whether an issue falls under MCD, NDMC, Delhi Jal Board, PWD, or Delhi Police is confusing.
-
-**Delhi NCR Complaint Portal** solves this by converting plain-language user descriptions into structured, formal grievance letters targeting the appropriate authority.
+**Live application:** [Delhi NCR Complaint Portal](https://delhi-complaint-portal-fduhfggb8-sanchit0307s-projects.vercel.app/)  
+**Source code:** [Sanchit0307/delhi-complaint-portal](https://github.com/Sanchit0307/delhi-complaint-portal)
 
 ---
 
-## ✨ Features
+## The problem
 
-- 🤖 **AI Letter Generator:** Transforms simple descriptions into professionally structured representations using Google Gemini 2.5 Flash.
-- 🏢 **Smart Department Routing:** Select from key bodies including MCD, DJB, Delhi Police, NDMC, and PWD.
-- 🌐 **Bilingual Interface:** Full English and Hindi support across the entire wizard UI and letter outputs.
-- 📤 **Instant Export Options:**
-  - 📄 **PDF Export:** Direct vector PDF generation with formal letterhead layout.
-  - 💬 **WhatsApp:** Pre-formatted message routing via standard web links.
-  - ✉️ **Email:** Instant `mailto:` integration pre-filled with department recipient details.
-  - 📋 **One-Click Copy:** Instant clipboard backup.
-- 🛡️ **Privacy & Security First:** Zero user data or phone numbers stored in databases; server-side processing ensures API keys are never exposed.
+Reporting a civic issue can involve more friction than simply describing what went wrong. Residents may be unsure which department to contact, how to structure a formal representation, or how to communicate the issue clearly.
 
----
+The portal provides a guided workflow for preparing a grievance letter. It is a drafting assistant; it does not submit complaints to government departments or guarantee an official response.
 
-## 🛠️ Tech Stack & Architecture
+## Features
 
-| Layer | Technology |
-| :--- | :--- |
-| **Framework** | Next.js 15 (App Router) |
-| **Language** | TypeScript |
-| **Styling** | Tailwind CSS |
-| **AI Integration** | Google Gen AI SDK (`@google/genai` / `gemini-2.5-flash`) |
-| **PDF Processing** | `@react-pdf/renderer` |
-| **Icons** | Lucide React |
-| **Hosting** | Vercel |
+- **Four-step complaint workflow:** Select a department, enter complaint details, review the generated letter, then share or export it.
+- **AI-assisted drafting:** Uses the Google Gemini API to generate a formal grievance letter from the submitted details.
+- **Fallback letter generation:** Provides a locally generated template when Gemini is unavailable or not configured.
+- **Department selection:** Includes Municipal Corporation of Delhi (MCD), Delhi Jal Board (DJB), Delhi Police, New Delhi Municipal Council (NDMC), and Public Works Department (PWD).
+- **English and Hindi:** The wizard and letter-generation flow support both languages.
+- **Editable output:** Review and modify the generated letter before sharing it.
+- **Sharing and export:** Copy the letter, open a pre-filled WhatsApp message, open an email draft for the selected department, or use the browser print dialog to save the letter as a PDF.
+- **Request validation and rate limiting:** Validates API input with Zod and applies an Upstash Redis sliding-window rate limit to the generation endpoint.
+- **Server-side API integration:** The Gemini API key and Upstash credentials are read on the server and are not intended to be exposed to the browser.
 
----
+## How it works
 
-## 🎯 Tech Stack Breakdown: Why Each Tool Was Used
+1. **Choose a department** that best matches the civic issue.
+2. **Enter the complaint details**, including name, address, optional contact number, problem description, urgency, and language.
+3. **Generate and review the letter.** The server validates the request and attempts Gemini generation. If the AI service is unavailable, the server can return a fallback letter.
+4. **Share or export.** Copy the text, open WhatsApp, create an email draft, or print/save the letter as a PDF.
 
-### 1. Next.js 15 (App Router)
-* **Use Case:** Full-stack architecture & API key security.
-* **Why it was used:** In pure client-side applications, calling LLM APIs directly exposes private API keys in browser developer tools. Next.js provides server-side API Routes (`/api/generate-letter`), ensuring the Gemini API key stays hidden on the server. Furthermore, the App Router delivers near-instant page loads via Server Components.
+The application does not maintain a complaint-submission database. The generated letter is prepared for the user to review and send through their chosen channel.
 
-### 2. TypeScript
-* **Use Case:** End-to-end type safety & structured state management.
-* **Why it was used:** Handling multi-step wizard state, bilingual language dictionaries, and JSON payloads sent to LLM endpoints can easily lead to runtime crashes. TypeScript enforces strict types across form payloads and API responses.
+## Technology stack
 
-### 3. Tailwind CSS
-* **Use Case:** Responsive, mobile-first civic design system.
-* **Why it was used:** Allows rapid styling without writing complex CSS files. It ensures the portal looks clean, authoritative, and perfectly responsive across screens of all sizes (mobile phones, tablets, and desktops).
+| Area | Technology | Role |
+|---|---|---|
+| Framework | Next.js 16 (App Router) | Application structure and server API route |
+| UI | React 19 | Interactive, multi-step complaint wizard |
+| Language | TypeScript 5 | Typed application and API code |
+| Styling | Tailwind CSS 3.4 | Responsive interface styling |
+| AI | Google Gen AI SDK (`@google/genai`) | Gemini-powered letter generation |
+| Validation | Zod 4 | Server-side request validation |
+| Rate limiting | Upstash Redis + `@upstash/ratelimit` | Distributed request limiting |
+| Icons | Lucide React | Interface icons |
+| Deployment | Vercel | Hosting and serverless deployment |
 
-### 4. `@google/genai` (Google Gemini 2.5 Flash)
-* **Use Case:** Server-side formal representation generation.
-* **Why it was used:** Chosen for its fast response latency, low inference cost, and strong understanding of Indian legal/civic vernacular. It accepts structured prompt parameters (department, problem, citizen name, address) and enforces proper Title Case formatting, formal salutations, and resolution demands referencing the Delhi Citizen Charter.
+## Architecture overview
 
-### 5. `@react-pdf/renderer`
-* **Use Case:** High-quality client/server PDF document generation.
-* **Why it was used:** Replaces low-resolution HTML canvas screen-scraping libraries (`html2pdf.js`). It programmatically renders clean, printable A4 PDF documents formatted like official legal letters.
+```text
+app/
+├── api/
+│   └── generate-letter/
+│       └── route.ts          # Request handling, validation, AI orchestration
+├── layout.tsx                # Root layout and font configuration
+├── page.tsx                  # Main wizard and shared UI state
+└── globals.css               # Global styles and print styles
 
----
+components/
+├── printable-letter.tsx      # Printable letter view
+└── wizard/
+    ├── department-step.tsx
+    ├── details-step.tsx
+    ├── generated-letter-step.tsx
+    ├── progress-indicator.tsx
+    ├── share-export-step.tsx
+    └── wizard-header.tsx
 
-## 🚀 Local Development Setup
+lib/
+├── ai/
+│   ├── fallback-letter.ts    # English/Hindi fallback templates
+│   └── gemini.ts             # Gemini client, prompt and error handling
+├── validation/
+│   └── complaint-schema.ts   # Zod request schema
+├── constants.ts              # Departments, disclaimers and translations
+└── rate-limit.ts              # Upstash rate limiter and client IP handling
+```
+
+### API endpoint
+
+`POST /api/generate-letter`
+
+The route applies rate limiting, enforces a request-body size limit, validates the submitted payload, and then attempts AI generation. It returns a generated or fallback letter when processing succeeds, and appropriate error responses for invalid, oversized, rate-limited, or unavailable requests.
+
+## Run locally
 
 ### Prerequisites
-- Node.js 18.x or higher
-- npm / pnpm / yarn
-- A free Gemini API Key from [Google AI Studio](https://aistudio.google.com)
 
-## live preview
-- https://delhi-complaint-portal.vercel.app/
+- Node.js (use a current supported LTS release)
+- npm
+- A Google Gemini API key
+- Upstash Redis REST credentials
 
-⚠️ Disclaimer
-This platform is an independent, open-source tool and is not affiliated with, endorsed by, or representing the Government of NCT of Delhi, Municipal Corporation of Delhi (MCD), or any official government agency. It is designed solely as a formatting assistant to help citizens structure grievance representations effectively.
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/Sanchit0307/delhi-complaint-portal.git
+cd delhi-complaint-portal
+```
+
+### 2. Install dependencies
+
+```bash
+npm install
+```
+
+### 3. Configure environment variables
+
+Create a `.env.local` file in the project root:
+
+```env
+GEMINI_API_KEY=your_gemini_api_key
+UPSTASH_REDIS_REST_URL=your_upstash_redis_rest_url
+UPSTASH_REDIS_REST_TOKEN=your_upstash_redis_rest_token
+```
+
+You can obtain a Gemini API key from [Google AI Studio](https://aistudio.google.com/) and create a Redis database in [Upstash](https://upstash.com/).
+
+Keep these values private. Do not commit `.env.local`, API keys, or tokens to Git.
+
+The generation endpoint currently fails closed when the Upstash credentials are missing or the rate-limit service cannot be reached. Configure the Redis variables to use the endpoint locally.
+
+### 4. Start the development server
+
+```bash
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000).
+
+### Available scripts
+
+| Command | Description |
+|---|---|
+| `npm run dev` | Start the local development server |
+| `npm run build` | Create a production build |
+| `npm run start` | Start the production server after building |
+| `npm run lint` | Runs the repository's configured lint script |
+
+## Configuration for deployment
+
+Set the same three environment variables in your Vercel project settings:
+
+- `GEMINI_API_KEY`
+- `UPSTASH_REDIS_REST_URL`
+- `UPSTASH_REDIS_REST_TOKEN`
+
+Redeploy after changing environment variables. Never use a `NEXT_PUBLIC_` prefix for these server-side secrets.
+
+## Privacy, limitations and disclaimer
+
+- The portal is an independent project and is **not affiliated with, endorsed by, or operated by** the Government of NCT of Delhi, MCD, DJB, Delhi Police, NDMC, PWD, or any other government agency.
+- It drafts a letter; it does not file, register, track, or guarantee resolution of a government complaint.
+- Users should verify the selected department, contact details, facts, and final letter before sending it.
+- The application code does not implement a complaint database. Information entered into the form is sent to the application's generation endpoint to prepare the letter. Avoid entering sensitive information that is not necessary for the complaint.
+- AI-generated text may contain errors. Review and correct it before relying on or submitting it.
+- Department contact details and grievance procedures can change. Verify them through the relevant department's official channels.
+
+## Contributing
+
+Contributions, bug reports, and suggestions are welcome. For substantial changes, please open an issue first to discuss the proposed improvement.
+
+1. Fork the repository.
+2. Create a feature branch.
+3. Make a focused change.
+4. Run the relevant checks, including `npm run build`.
+5. Open a pull request describing the change and how it was tested.
+
+## License
+
+No license is currently specified in this repository. Unless a license is added, the code is not explicitly granted for reuse, modification, or redistribution.
+
+---
+
+Built as an independent civic-tech project for making formal grievance drafting more accessible to Delhi NCR residents.
